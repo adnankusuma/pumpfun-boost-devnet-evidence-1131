@@ -1,0 +1,13 @@
+import { Connection, PublicKey } from "@solana/web3.js";
+import fs from "fs";
+const conn=new Connection("https://api.devnet.solana.com","confirmed");
+const sigs=await conn.getSignaturesForAddress(new PublicKey("94aK47TUGgmw5UoHTajNNydQs293UuV7yfPs4s9KNdDc"),{limit:100});
+const first=sigs[sigs.length-1];
+console.log("migration sig:",first.signature,"slot",first.slot);
+const tx=await conn.getTransaction(first.signature,{maxSupportedTransactionVersion:0});
+const keys=tx.transaction.message.staticAccountKeys.map(k=>k.toBase58());
+const loaded=[...(tx.meta?.loadedAddresses?.writable??[]),...(tx.meta?.loadedAddresses?.readonly??[])].map(k=>k.toBase58());
+const all=[...keys,...loaded];
+for(const b of tx.meta.postTokenBalances??[]) console.log("post",all[b.accountIndex],b.uiTokenAmount.amount,"mint",b.mint.slice(0,8));
+console.log("logs:",(tx.meta.logMessages??[]).filter(l=>l.includes("Instruction:")).join(","));
+fs.writeFileSync("migration-94aK.json",JSON.stringify({sig:first.signature,slot:first.slot,post:(tx.meta.postTokenBalances??[]).map(b=>({acct:all[b.accountIndex],amount:b.uiTokenAmount.amount,mint:b.mint}))},null,2));
